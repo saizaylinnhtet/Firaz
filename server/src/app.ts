@@ -25,8 +25,12 @@ import {
 import { JwtService } from "@/shared/services/jwt.service.js";
 import type { CorsOptions } from "@/shared/types/corsoptions.types.js";
 import { ResendService } from "@/shared/services/resend.service.js";
+import { CsrfService } from "@/shared/services/csrf.service.js";
+
+// middlewares
 import { createAuthMiddleware } from "@/shared/middlewares/auth.middleware.js";
 import type { Middlewares } from "@/shared/types/middlewares.types.js";
+import { createCsrfMiddleware } from "@/shared/middlewares/csrf.middleware.js";
 
 export class App {
   public readonly app: Express;
@@ -41,6 +45,7 @@ export class App {
   private jwtService!: JwtService
   private resendService!: ResendService
   private refreshTokenService!: RefreshTokenService
+  private csrfService!: CsrfService
   // routes
   private healthRoutes!: HealthRoutes;
   private authRoutes!: AuthRoutes;
@@ -66,8 +71,10 @@ export class App {
 
   private createMiddlewares() {
     const authMiddleware = createAuthMiddleware(this.jwtService, this.authRepository)
+    const csrfMddleware = createCsrfMiddleware(this.csrfService)
     return {
-      authMiddleware
+      authMiddleware,
+      csrfMddleware
     }
   }
 
@@ -87,9 +94,11 @@ export class App {
     this.jwtService = new JwtService()
     this.resendService = new ResendService()
     this.refreshTokenService = new RefreshTokenService()
+    this.csrfService = new CsrfService()
     this.authService = new AuthService(
       this.jwtService,
       this.refreshTokenService,
+      this.csrfService,
       this.resendService, 
       this.authRepository,
       this.userRepository,
@@ -100,7 +109,7 @@ export class App {
   private initializeRoutes() : void {
     this.healthRoutes = new HealthRoutes();
     this.userRoutes = new UserRoutes();
-    this.authRoutes = new AuthRoutes(this.authService, this.middlewares.authMiddleware);
+    this.authRoutes = new AuthRoutes(this.authService, this.middlewares.authMiddleware, this.middlewares.csrfMddleware);
   }
 
   private setupRoutes(): void {

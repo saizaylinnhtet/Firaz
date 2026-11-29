@@ -18,12 +18,14 @@ import { durationToMs } from "@/shared/utils/duration.js";
 import type { UserRepository } from "@/modules/user/repositories/user.repository.js";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace.js";
 import { UnauthorizedError } from "@/shared/errors/unauthorized.error.js";
+import type { CsrfService } from "@/shared/services/csrf.service.js";
 
 
 export class AuthService {
     constructor(
         private readonly jwtService: JwtService,
         private readonly refreshTokenService: RefreshTokenService,
+        private readonly csrfService: CsrfService,
         private readonly resendService: ResendService,
         private readonly authRepository: AuthRepository,
         private readonly userRepository: UserRepository,
@@ -94,26 +96,36 @@ export class AuthService {
             isVerified: true,
         };
         const accessToken = this.jwtService.signAccessToken(payload);
-        return { userWithoutPassword, accessToken, refreshToken };
+        const csrfToken = this.csrfService.createToken()
+        return { userWithoutPassword, accessToken, refreshToken, csrfToken };
     }
 
     async signUpVerify(data: SignUpVerifyInput) {
-        const existingOtp = await this.otpRepository.findOtpByUserId(data.userId);
-    
-        if (!existingOtp) throw new NotFoundError("Otp not found");
-        if (existingOtp.otpExpirationTime < new Date()) {
-            throw new InvalidCredentialsError("Otp expired");
-        }
-
-        const isValidOtp = await checkCode(data.otp, existingOtp.otpCode);
-        if (!isValidOtp) throw new InvalidCredentialsError("Invalid OTP");
-
+        // find otp, delete otp, get refresh token, access token and csrf token atomically
         const result = await prisma.$transaction(async (tx) => {
+            const existingOtp = await this.otpRepository.findOtpByUserId(
+                data.userId,
+                tx
+            );
+    
+            if (!existingOtp) {
+                throw new NotFoundError("Otp not found");
+            }
+    
+            if (existingOtp.otpExpirationTime < new Date()) {
+                throw new InvalidCredentialsError("Otp expired");
+            }
+            const isValidOtp = await checkCode(data.otp, existingOtp.otpCode);
+            if (!isValidOtp) throw new InvalidCredentialsError("Invalid OTP");
             const user = await this.userRepository.updateUser(data.userId, {
                 isVerified: true,
                 emailVerifiedAt: new Date()
             }, tx);
-            await this.otpRepository.deleteOtp(existingOtp.id, tx);
+            const deleted = await this.otpRepository.deleteOtp(existingOtp.id, tx);
+
+            if (deleted.count !== 1) {
+                throw new InvalidCredentialsError("OTP already used");
+            }
 
             const { refreshToken, sessionId } = await this.createRefreshToken(user, tx);
             const payload: JwtAccessTokenPayload = {
@@ -122,7 +134,8 @@ export class AuthService {
                 isVerified: true,
             };
             const accessToken = this.jwtService.signAccessToken(payload);
-            return { user, accessToken, refreshToken };
+            const csrfToken = this.csrfService.createToken()
+            return { user, accessToken, refreshToken, csrfToken };
         });
         const { password, ...userWithoutPassword } = result.user;
         return {
@@ -130,6 +143,7 @@ export class AuthService {
             userWithoutPassword,
             accessToken: result.accessToken,
             refreshToken: result.refreshToken,
+            csrfToken: result.csrfToken
         };
     }
 
@@ -176,7 +190,7 @@ export class AuthService {
             console.error("Failed to resend signup OTP email:", error);
         });
     
-        return { message: "OTP resent successfully" };
+        return { otp };
     }
 
     async createRefreshToken(user: User, tx?: TransactionClient) {
