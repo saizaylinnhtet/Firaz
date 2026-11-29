@@ -17,6 +17,11 @@ export const signUpVerifySchema = z.object({
     otp: z.string().min(6).max(6)
 })
 
+export const resendSignUpOtpSchema = z.object({
+    email: z.email()
+})
+
 export type SignUpInput = z.infer<typeof signUpSchema>
 export type SignInInput = z.infer<typeof signInSchema>
 export type SignUpVerifyInput = z.infer<typeof signUpVerifySchema>
+export type resendSignUpOtpInput = z.infer<typeof resendSignUpOtpSchema>

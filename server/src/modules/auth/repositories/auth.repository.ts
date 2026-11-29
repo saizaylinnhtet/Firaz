@@ -10,7 +10,7 @@ export class AuthRepository {
     });
   }
 
-  findActiveSession(sessionId: string, userId: number) {
+  async findActiveSession(sessionId: string, userId: number) {
     return prisma.session.findFirst({
       where: {
         id: sessionId,

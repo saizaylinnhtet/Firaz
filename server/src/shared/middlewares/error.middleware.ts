@@ -5,7 +5,8 @@ import { Prisma } from "@/generated/prisma/client.js";
 import { ConflictError } from "@/shared/errors/conflict.error.js";
 import { NotFoundError } from "@/shared/errors/notfound.error.js";
 import jwt from "jsonwebtoken";
-import { UnauthorizedError } from "../errors/unauthorized.error.js";
+import { UnauthorizedError } from "@/shared/errors/unauthorized.error.js";
+import { ForbiddenError } from "@/shared/errors/forbidden.error.js";
 
 const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jwt;
 
@@ -87,6 +88,12 @@ export const errorMiddleware = (
   }
   if (err instanceof UnauthorizedError) {
     res.status(401).json({
+      message: err.message,
+    });
+    return;
+  }
+  if (err instanceof ForbiddenError) {
+    res.status(403).json({
       message: err.message,
     });
     return;

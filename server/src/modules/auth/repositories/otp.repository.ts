@@ -13,8 +13,9 @@ export class OtpRepository {
         })
     } 
 
-    async findOtpByUserId(userId: CreateOtpData["userId"]) {
-        return prisma.otp.findFirst({
+    async findOtpByUserId(userId: CreateOtpData["userId"], tx?: TransactionClient) {
+        const db = tx ?? prisma
+        return db.otp.findFirst({
             where: {
                 userId: userId
             },
@@ -26,10 +27,8 @@ export class OtpRepository {
 
     async deleteOtp(id: string, tx?: TransactionClient) {
         const db = tx ?? prisma
-        return db.otp.delete({
-            where: {
-                id
-            }
-        })
+        return db.otp.deleteMany({
+            where: { id },
+        });
     }
 }
