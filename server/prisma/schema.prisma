@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -10,6 +5,27 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  email               String    @unique
+  name                String
+  password            String
+  emailVerifiedAt     DateTime?
+  isVerified          Boolean   @default(false)
+  preferredCurrencyId Int?
+  createdAt           DateTime  @default(now())
+  lastModifiedAt      DateTime  @updatedAt
+
+  otps         Otp[]
+  sessions     Session[]
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+  transfers    Transfer[]
+
+  preferredCurrency Currency? @relation("UserPreferredCurrency", fields: [preferredCurrencyId], references: [id], onDelete: SetNull)
 }
 
 model Session {
@@ -29,20 +45,6 @@ model Session {
   @@index([expiresAt])
 }
 
-model User {
-  id              Int       @id @default(autoincrement())
-  email           String    @unique
-  name            String
-  password        String
-  otps            Otp[]
-  emailVerifiedAt DateTime?
-  isVerified      Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  lastModifiedAt  DateTime  @updatedAt
-
-  sessions Session[]
-}
-
 model Otp {
   id                String   @id @default(uuid())
   userId            Int
@@ -52,9 +54,139 @@ model Otp {
   createdAt         DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Currency {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(3)
+  name      String
+  symbol    String
+  createdAt DateTime @default(now())
+
+  preferredByUsers  User[]         @relation("UserPreferredCurrency")
+  accounts          Account[]
+  exchangeRatesFrom ExchangeRate[] @relation("ExchangeRateFrom")
+  exchangeRatesTo   ExchangeRate[] @relation("ExchangeRateTo")
+}
+
+model Account {
+  id             Int         @id @default(autoincrement())
+  userId         Int
+  currencyId     Int
+  name           String
+  type           AccountType
+  openingBalance Decimal     @default(0) @db.Decimal(19, 4)
+  note           String?
+  isArchived     Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency          Currency      @relation(fields: [currencyId], references: [id])
+  transactions      Transaction[]
+  outgoingTransfers Transfer[]    @relation("TransferFromAccount")
+  incomingTransfers Transfer[]    @relation("TransferToAccount")
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@index([currencyId])
+}
+
+model Category {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  name      String
+  type      CategoryType
+  icon      String?
+  color     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([userId, name, type])
+  @@index([userId])
+}
+
+model Transaction {
+  id              String          @id @default(uuid())
+  userId          Int
+  accountId       Int
+  categoryId      Int?
+  type            TransactionType
+  amount          Decimal         @db.Decimal(19, 4)
+  note            String?
+  transactionDate DateTime
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, transactionDate])
+  @@index([accountId, transactionDate])
+  @@index([categoryId])
+}
+
+model Transfer {
+  id            String   @id @default(uuid())
+  userId        Int
+  fromAccountId Int
+  toAccountId   Int
+  fromAmount    Decimal  @db.Decimal(19, 4)
+  toAmount      Decimal  @db.Decimal(19, 4)
+  exchangeRate  Decimal  @db.Decimal(19, 8)
+  note          String?
+  transferDate  DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fromAccount Account @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: Cascade)
+  toAccount   Account @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, transferDate])
+  @@index([fromAccountId])
+  @@index([toAccountId])
+}
+
+model ExchangeRate {
+  id             Int      @id @default(autoincrement())
+  fromCurrencyId Int
+  toCurrencyId   Int
+  rate           Decimal  @db.Decimal(19, 8)
+  effectiveAt    DateTime
+  createdAt      DateTime @default(now())
+
+  fromCurrency Currency @relation("ExchangeRateFrom", fields: [fromCurrencyId], references: [id], onDelete: Cascade)
+  toCurrency   Currency @relation("ExchangeRateTo", fields: [toCurrencyId], references: [id], onDelete: Cascade)
+
+  @@unique([fromCurrencyId, toCurrencyId, effectiveAt])
+  @@index([fromCurrencyId, toCurrencyId, effectiveAt])
 }
 
 enum OtpType {
   SIGNUP
   RESETPASSWORD
+}
+
+enum AccountType {
+  CASH
+  BANK
+  WALLET
+  OTHER
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
 }

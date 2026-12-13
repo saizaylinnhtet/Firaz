@@ -16,6 +16,11 @@ import { RefreshTokenService } from "@/modules/auth/services/refresh-token.servi
 import { UserRoutes } from "@/modules/user/routes/user.routes.js";
 import { UserRepository } from "@/modules/user/repositories/user.repository.js";
 
+// account imports
+import { AccountRoutes } from "@/modules/account/routes/account.routes.js";
+import { AccountRepository } from "@/modules/account/repositories/account.repository.js";
+import { AccountService } from "@/modules/account/services/account.service.js";
+
 // shared imports
 import {
   errorMiddleware,
@@ -40,16 +45,19 @@ export class App {
   private authRepository!: AuthRepository;
   private userRepository!: UserRepository;
   private otpRepository!: OtpRepository;
+  private accountRepository!: AccountRepository;
   // services
   private authService!: AuthService;
-  private jwtService!: JwtService
-  private resendService!: ResendService
-  private refreshTokenService!: RefreshTokenService
-  private csrfService!: CsrfService
+  private jwtService!: JwtService;
+  private resendService!: ResendService;
+  private refreshTokenService!: RefreshTokenService;
+  private csrfService!: CsrfService;
+  private accountService!: AccountService;
   // routes
   private healthRoutes!: HealthRoutes;
   private authRoutes!: AuthRoutes;
   private userRoutes!: UserRoutes;
+  private accountRoutes!: AccountRoutes;
 
   constructor() {
     this.app = express();
@@ -71,10 +79,10 @@ export class App {
 
   private createMiddlewares() {
     const authMiddleware = createAuthMiddleware(this.jwtService, this.authRepository)
-    const csrfMddleware = createCsrfMiddleware(this.csrfService)
+    const csrfMiddleware = createCsrfMiddleware(this.csrfService)
     return {
       authMiddleware,
-      csrfMddleware
+      csrfMiddleware
     }
   }
 
@@ -86,8 +94,9 @@ export class App {
 
   private initializeRepositories(): void {
     this.authRepository = new AuthRepository()
-    this.userRepository = new UserRepository(),
+    this.userRepository = new UserRepository()
     this.otpRepository = new OtpRepository()
+    this.accountRepository = new AccountRepository()
   }
 
   private initializeServices(): void {
@@ -103,19 +112,22 @@ export class App {
       this.authRepository,
       this.userRepository,
       this.otpRepository
-    );
+    )
+    this.accountService = new AccountService(this.accountRepository);
   }
 
   private initializeRoutes() : void {
     this.healthRoutes = new HealthRoutes();
     this.userRoutes = new UserRoutes();
-    this.authRoutes = new AuthRoutes(this.authService, this.middlewares.authMiddleware, this.middlewares.csrfMddleware);
+    this.authRoutes = new AuthRoutes(this.authService, this.middlewares.authMiddleware, this.middlewares.csrfMiddleware);
+    this.accountRoutes = new AccountRoutes(this.accountService, this.middlewares.authMiddleware, this.middlewares.csrfMiddleware);
   }
 
   private setupRoutes(): void {
     this.app.use(`${App.API_VERSION}/health`, this.healthRoutes.router);
     this.app.use(`${App.API_VERSION}/auth`, this.authRoutes.router);
     this.app.use(`${App.API_VERSION}/users`, this.userRoutes.router);
+    this.app.use(`${App.API_VERSION}/accounts`, this.accountRoutes.router);
   }
 
   private setupErrorMiddleware(): void {
