@@ -21,6 +21,16 @@ import { AccountRoutes } from "@/modules/account/routes/account.routes.js";
 import { AccountRepository } from "@/modules/account/repositories/account.repository.js";
 import { AccountService } from "@/modules/account/services/account.service.js";
 
+// currency imports
+import { CurrencyRoutes } from "@/modules/currency/routes/currency.routes.js";
+import { CurrencyRepository } from "@/modules/currency/repositories/currency.repository.js";
+import { CurrencyService } from "@/modules/currency/services/currency.service.js";
+
+// category imports
+import { CategoryRoutes } from "@/modules/category/routes/category.routes.js";
+import { CategoryRepository } from "@/modules/category/repositories/category.repository.js";
+import { CategoryService } from "@/modules/category/services/category.service.js";
+
 // shared imports
 import {
   errorMiddleware,
@@ -46,6 +56,8 @@ export class App {
   private userRepository!: UserRepository;
   private otpRepository!: OtpRepository;
   private accountRepository!: AccountRepository;
+  private currencyRepository!: CurrencyRepository;
+  private categoryRepository!: CategoryRepository;
   // services
   private authService!: AuthService;
   private jwtService!: JwtService;
@@ -53,11 +65,15 @@ export class App {
   private refreshTokenService!: RefreshTokenService;
   private csrfService!: CsrfService;
   private accountService!: AccountService;
+  private currencyService!: CurrencyService;
+  private categoryService!: CategoryService;
   // routes
   private healthRoutes!: HealthRoutes;
   private authRoutes!: AuthRoutes;
   private userRoutes!: UserRoutes;
   private accountRoutes!: AccountRoutes;
+  private currencyRoutes!: CurrencyRoutes;
+  private categoryRoutes!: CategoryRoutes;
 
   constructor() {
     this.app = express();
@@ -97,6 +113,8 @@ export class App {
     this.userRepository = new UserRepository()
     this.otpRepository = new OtpRepository()
     this.accountRepository = new AccountRepository()
+    this.currencyRepository = new CurrencyRepository();
+    this.categoryRepository = new CategoryRepository();
   }
 
   private initializeServices(): void {
@@ -114,6 +132,8 @@ export class App {
       this.otpRepository
     )
     this.accountService = new AccountService(this.accountRepository);
+    this.currencyService = new CurrencyService(this.currencyRepository);
+    this.categoryService = new CategoryService(this.categoryRepository);
   }
 
   private initializeRoutes() : void {
@@ -121,6 +141,8 @@ export class App {
     this.userRoutes = new UserRoutes();
     this.authRoutes = new AuthRoutes(this.authService, this.middlewares.authMiddleware, this.middlewares.csrfMiddleware);
     this.accountRoutes = new AccountRoutes(this.accountService, this.middlewares.authMiddleware, this.middlewares.csrfMiddleware);
+    this.currencyRoutes = new CurrencyRoutes(this.currencyService, this.middlewares.authMiddleware);
+    this.categoryRoutes = new CategoryRoutes(this.categoryService, this.middlewares.authMiddleware);
   }
 
   private setupRoutes(): void {
@@ -128,6 +150,8 @@ export class App {
     this.app.use(`${App.API_VERSION}/auth`, this.authRoutes.router);
     this.app.use(`${App.API_VERSION}/users`, this.userRoutes.router);
     this.app.use(`${App.API_VERSION}/accounts`, this.accountRoutes.router);
+    this.app.use(`${App.API_VERSION}/currencies`, this.currencyRoutes.router);
+    this.app.use(`${App.API_VERSION}/categories`, this.categoryRoutes.router);
   }
 
   private setupErrorMiddleware(): void {

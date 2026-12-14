@@ -1,4 +1,4 @@
-import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace.js"
+import type { Prisma } from "@/generated/prisma/client.js";
 import prisma from "@/infrastructure/database/prisma.js"
 import type { CreateOtpData } from "@/modules/auth/types/otp.types.js"
 
@@ -6,14 +6,14 @@ import type { CreateOtpData } from "@/modules/auth/types/otp.types.js"
 
 export class OtpRepository {
 
-    async createOtp(data: CreateOtpData, tx?: TransactionClient) {
+    async createOtp(data: CreateOtpData, tx?: Prisma.TransactionClient) {
         const db = tx ?? prisma
         return db.otp.create({
             data
         })
     } 
 
-    async findOtpByUserId(userId: CreateOtpData["userId"], tx?: TransactionClient) {
+    async findOtpByUserId(userId: CreateOtpData["userId"], tx?: Prisma.TransactionClient) {
         const db = tx ?? prisma
         return db.otp.findFirst({
             where: {
@@ -25,7 +25,7 @@ export class OtpRepository {
         })
     }
 
-    async deleteOtp(id: string, tx?: TransactionClient) {
+    async deleteOtp(id: string, tx?: Prisma.TransactionClient) {
         const db = tx ?? prisma
         return db.otp.deleteMany({
             where: { id },

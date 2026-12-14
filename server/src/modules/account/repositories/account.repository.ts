@@ -1,4 +1,4 @@
-import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace.js";
+import type { Prisma } from "@/generated/prisma/client.js";
 import prisma from "@/infrastructure/database/prisma.js";
 import type {
   CreateAccountInput,
@@ -9,7 +9,7 @@ export class AccountRepository {
   async createAccount(
     userId: number,
     data: CreateAccountInput,
-    tx?: TransactionClient,
+    tx?: Prisma.TransactionClient,
   ) {
     const db = tx ?? prisma;
 
@@ -28,8 +28,9 @@ export class AccountRepository {
     });
   }
 
-  async findAllByUserId(userId: number) {
-    return prisma.account.findMany({
+  async findAllByUserId(userId: number, tx?: Prisma.TransactionClient) {
+    const db = tx ?? prisma;
+    return db.account.findMany({
       where: {
         userId,
         isArchived: false,
@@ -43,8 +44,9 @@ export class AccountRepository {
     });
   }
 
-  async findById(userId: number, accountId: number) {
-    return prisma.account.findFirst({
+  async findById(userId: number, accountId: number, tx?: Prisma.TransactionClient) {
+    const db = tx ?? prisma;
+    return db.account.findFirst({
       where: {
         id: accountId,
         userId,
@@ -60,8 +62,10 @@ export class AccountRepository {
     userId: number,
     accountId: number,
     data: UpdateAccountInput,
+    tx?: Prisma.TransactionClient,
   ) {
-    const result = await prisma.account.updateMany({
+    const db = tx ?? prisma;
+    const result = await db.account.updateMany({  
       where: {
         id: accountId,
         userId,
@@ -87,8 +91,9 @@ export class AccountRepository {
     return this.findById(userId, accountId);
   }
 
-  async archiveAccount(userId: number, accountId: number) {
-    const result = await prisma.account.updateMany({
+  async archiveAccount(userId: number, accountId: number, tx?: Prisma.TransactionClient) {
+    const db = tx ?? prisma;
+    const result = await db.account.updateMany({
       where: {
         id: accountId,
         userId,
@@ -102,8 +107,9 @@ export class AccountRepository {
     return result.count > 0;
   }
 
-  async unarchiveAccount(userId: number, accountId: number) {
-    const result = await prisma.account.updateMany({
+  async unarchiveAccount(userId: number, accountId: number, tx?: Prisma.TransactionClient) {
+    const db = tx ?? prisma;
+    const result = await db.account.updateMany({
       where: {
         id: accountId,
         userId,
@@ -117,8 +123,9 @@ export class AccountRepository {
     return result.count > 0;
   }
 
-  async currencyExists(currencyId: number) {
-    const count = await prisma.currency.count({
+  async currencyExists(currencyId: number, tx?: Prisma.TransactionClient) {
+    const db = tx ?? prisma;
+    const count = await db.currency.count({
       where: { id: currencyId },
     });
   
@@ -129,8 +136,10 @@ export class AccountRepository {
     userId: number,
     name: string,
     excludeId?: number,
+    tx?: Prisma.TransactionClient,
   ) {
-    const count = await prisma.account.count({
+    const db = tx ?? prisma;
+    const count = await db.account.count({
       where: {
         userId,
         name,

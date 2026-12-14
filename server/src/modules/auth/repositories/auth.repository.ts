@@ -1,9 +1,9 @@
-import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace.js";
+import type { Prisma } from "@/generated/prisma/client.js";
 import prisma from "@/infrastructure/database/prisma.js";
 import type { CreateSessionData } from "@/modules/auth/types/session.types.js";
 
 export class AuthRepository {
-  async createSession(data: CreateSessionData, tx?: TransactionClient) {
+  async createSession(data: CreateSessionData, tx?: Prisma.TransactionClient) {
     const db = tx ?? prisma;
     return db.session.create({
       data,
@@ -26,7 +26,7 @@ export class AuthRepository {
     });
   }
 
-  async findSessionByTokenHash(tokenHash: string, tx?: TransactionClient) {
+  async findSessionByTokenHash(tokenHash: string, tx?: Prisma.TransactionClient) {
     const db = tx ?? prisma;
     return db.session.findUnique({
       where: {
@@ -35,7 +35,7 @@ export class AuthRepository {
     });
   }
 
-  async revokeSession(sessionId: string, tx?: TransactionClient) {
+  async revokeSession(sessionId: string, tx?: Prisma.TransactionClient) {
     const db = tx ?? prisma;
     return db.session.updateMany({
       where: {
@@ -48,7 +48,7 @@ export class AuthRepository {
     });
   }
 
-  async revokeAllUserSessions(userId: number, tx?: TransactionClient) {
+  async revokeAllUserSessions(userId: number, tx?: Prisma.TransactionClient) {
     const db = tx ?? prisma;
     return db.session.updateMany({
       where: {
@@ -68,7 +68,7 @@ export class AuthRepository {
       newTokenHash: string;
       expiresAt: Date;
     },
-    tx?: TransactionClient,
+    tx?: Prisma.TransactionClient,
   ) {
     const db = tx ?? prisma;
 

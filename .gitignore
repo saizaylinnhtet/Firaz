@@ -8,3 +8,6 @@ server/generated/prisma/
 
 # Build output
 dist/
+
+# md
+*.md
